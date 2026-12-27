@@ -25,14 +25,14 @@ const familyOf = sub => FAMILIES.find(f => sub in f.subs);
 const inFamily = (x, f) => x.t.some(t => t in f.subs);
 
 const keyOf = (a, b) => norm(a) + "|" + norm(b);
-const CAT = new Map(ALBUMS.map(x => [keyOf(x.a, x.b), x]));
-const ARTISTS = new Map();
-for (const x of ALBUMS) {
+const CAT = new Map(), ARTISTS = new Map(), freq = {};
+function register(x) {
+  CAT.set(keyOf(x.a, x.b), x);
   const e = ARTISTS.get(x.a) || { a: x.a, t: [], c: x.c, n: 0, first: x.t[0] };
-  e.t = [...new Set([...e.t, ...x.t])]; e.n = Math.max(e.n, x.s.length); ARTISTS.set(x.a, e);
+  for (const t of x.t) if (!e.t.includes(t)) { e.t.push(t); freq[t] = (freq[t] || 0) + 1; }
+  e.n = Math.max(e.n, x.s.length); ARTISTS.set(x.a, e);
 }
-const freq = {};
-for (const e of ARTISTS.values()) for (const t of e.t) freq[t] = (freq[t] || 0) + 1;
+ALBUMS.forEach(register);
 /* Related = shared subgenres, rarer ones counting for more; same main style and same country nudge it up. */
 function related(name) {
   const me = ARTISTS.get(name), out = [];
@@ -176,7 +176,7 @@ function drawList() {
     const i = ALBUMS.indexOf(x), r = has(x), q = encodeURIComponent(`${x.a} ${x.b}`);
     return `<li><button class="sig" data-artist="${i}" aria-label="Artists related to ${esc(x.a)}">${sigil(x.a)}</button>
       <div><button class="who" data-artist="${i}">${esc(x.a)}</button><span class="alb">${esc(x.b)}</span>
-      <div class="meta">${x.t.map(t => `<button data-sub="${t}">${SUB[t]}</button>`).join("")}<span title="${esc(x.s.join(", "))}">${plural(x.s.length, "year-end list")}</span><a href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">Listen</a></div></div>
+      <div class="meta">${x.t.map(t => `<button data-sub="${t}">${SUB[t]}</button>`).join("")}${x.s.length ? `<span title="${esc(x.s.join(", "))}">${plural(x.s.length, "year-end list")}</span>` : "<span>Added by the community</span>"}<a href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">Listen</a></div></div>
       <button class="add${r >= 0 ? " in" : ""}" data-add="${i}" aria-label="${r >= 0 ? "Remove" : "Add"} ${esc(x.a)}, ${esc(x.b)}">${r >= 0 ? "No. " + (r + 1) : "Add"}</button></li>`;
   }).join("") || `<li><span></span><span>Nothing matches. If it came out in 2026, write it in below.</span></li>`;
   $("more").hidden = rows.length <= shown; $("more").textContent = `Show more (${rows.length - shown} left)`;
@@ -245,13 +245,37 @@ $("submit-form").onsubmit = async e => {
     await rpc("aoty_submit", { p_token: token, p_name: $("name").value, p_picks: picks });
     const first = !voted; voted = true; dirty = false; store.set("voted", true); store.set("dirty", false);
     $("ballot").classList.remove("open"); $("sheet-toggle").setAttribute("aria-expanded", "false");
-    drawBallot(); status(); toast(first ? "Your ballot is in" : "Changes saved"); location.hash = "rankings"; if (view() === "rankings") loadResults();
+    drawBallot(); status(); verifyWriteIns(); toast(first ? "Your ballot is in" : "Changes saved"); location.hash = "rankings"; if (view() === "rankings") loadResults();
   } catch (err) { drawBallot(); $("form-msg").textContent = say(err); }
 };
 async function copy(text, done) { try { await navigator.clipboard.writeText(text); toast(done); } catch { toast("Your browser blocked copying"); } }
 $("copy-edit").onclick = () => copy(`${location.origin}${location.pathname}#edit-${token}`, "Private link copied");
 
 /* ---------- write-ins ---------- */
+/* Verified write-ins join the catalogue for everyone. */
+async function loadExtra() {
+  let added = 0;
+  for (const x of await rpc("aoty_extra").catch(() => [])) {
+    const t = (x.t || []).filter(id => id in SUB);
+    if (!t.length || CAT.has(keyOf(x.a, x.b))) continue;
+    const album = { a: x.a, b: x.b, c: x.c, t, s: [] };
+    ALBUMS.push(album); register(album); added++;
+  }
+  if (added) { drawList(); drawMap(); }
+}
+/* Ask the server to look up any write-ins that haven't been checked yet. */
+async function verifyWriteIns() {
+  if (picks.every(p => CAT.has(keyOf(p.a, p.b)))) return;
+  try {
+    for (let i = 0, left = 1; i < 4 && left; i++) {
+      const r = await fetch(`${CONFIG.url}/functions/v1/aoty-verify`, { method: "POST", headers: { apikey: CONFIG.key, authorization: `Bearer ${CONFIG.key}` } });
+      if (!r.ok) return;
+      left = (await r.json()).left;
+      await loadExtra();
+      if (view() === "rankings") await loadResults();
+    }
+  } catch { /* the next ballot sent picks up whatever is left */ }
+}
 $("w-genre").innerHTML = `<option value="">Choose a style</option>` + FAMILIES.map(f => `<optgroup label="${esc(f.name)}">${Object.entries(f.subs).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</optgroup>`).join("");
 $("open-write").onclick = () => { $("w-msg").textContent = ""; if (!$("w-artist").value) $("w-artist").value = $("search").value; $("write").showModal(); };
 $("w-cancel").onclick = () => $("write").close();
@@ -272,7 +296,7 @@ async function loadResults() {
   if (!results) $("rank-title").textContent = "Counting the ballots";
   try {
     const r = await rpc("aoty_results", { p_token: token });
-    r.rows = r.rows.map(x => { const c = CAT.get(keyOf(x.a, x.b)); return c ? { ...x, a: c.a, b: c.b, t: c.t } : { ...x, t: x.t.filter(t => t in SUB) }; });
+    r.rows = r.rows.map(x => { const c = CAT.get(keyOf(x.a, x.b)); return c ? { ...x, t: c.t } : { ...x, t: x.t.filter(t => t in SUB) }; });
     results = r; drawResults();
   } catch (e) {
     if (e.message === "vote_first") { voted = false; store.set("voted", false); drawBallot(); $("locked").hidden = false; $("results").hidden = true; }
@@ -280,6 +304,7 @@ async function loadResults() {
   }
 }
 function rankRows() { return results.rows.filter(x => rf.sub ? x.t.includes(rf.sub) : rf.fam ? inFamily(x, family(rf.fam)) : true); }
+const WHY = { checking: "being looked up", error: "waiting to be looked up again", not_found: "not found in the music databases", not_2026: "not a 2026 release", not_metal: "not listed as metal" };
 const rankName = () => rf.sub ? SUB[rf.sub] : rf.fam ? family(rf.fam).name : "Community";
 function places(rows) { let at = 0; return rows.map((x, i) => { const p = rows[i - 1]; if (!p || p.points !== x.points || p.votes !== x.votes || p.firsts !== x.firsts) at = i + 1; return at; }); }
 function drawResults() {
@@ -292,6 +317,9 @@ function drawResults() {
   $("rank-more").hidden = rows.length <= 10; $("rank-more").textContent = rankAll ? "Show the top 10 only" : `Show all ${rows.length} albums`;
   $("copy-list").hidden = !rows.length;
   $("rank-note").textContent = `From ${plural(results.ballots, "ballot")}. A first place earns 10 points, a tenth place 1. Ties go to the album on more ballots, then to the one with more first places. Genre lists include every album tagged with that style, so crossover albums can appear in several.`;
+  const un = results.unlisted || [];
+  $("unlisted").hidden = !un.length;
+  $("unlisted").innerHTML = un.length ? `<b>Your write-ins that don't count${un.some(x => x.s === "checking" || x.s === "error") ? " yet" : ""}</b>` + un.map(x => `<span>${esc(x.a)}, ${esc(x.b)}: ${WHY[x.s] || WHY.checking}</span>`).join("") : "";
 }
 $("rank-genres").onclick = e => { const b = e.target.closest("button"); if (!b) return; const left = $("rank-genres").scrollLeft; rf = { fam: b.dataset.f || null, sub: null }; rankAll = false; drawResults(); $("rank-genres").scrollLeft = left; };
 $("rank-sub").onchange = e => { rf.sub = e.target.value || null; rankAll = false; drawResults(); };
@@ -320,8 +348,8 @@ async function start() {
     } catch { toast("Your ballot didn't load. Open the link again."); }
   }
   const lists = new Set(ALBUMS.flatMap(x => x.s));
-  $("about").textContent = `The catalogue holds ${ALBUMS.length} albums drawn from ${lists.size} published 2026 year-end lists, including ${["Metal Hammer", "Rolling Stone", "Bandcamp Daily", "The Quietus"].filter(x => lists.has(x)).join(", ")}. Related artists are matched by shared subgenres. Your ballot is stored with the name you enter; only totals are shown to others.`;
-  drawBallot(); drawList(); route(); status();
+  $("about").textContent = `The catalogue holds ${ALBUMS.length} albums drawn from ${lists.size} published 2026 year-end lists, including ${["Metal Hammer", "Angry Metal Guy", "Rolling Stone", "Bandcamp Daily", "The Quietus"].filter(x => lists.has(x)).join(", ")}. Related artists are matched by shared subgenres. Your ballot is stored with the name you enter; only totals are shown to others.`;
+  drawBallot(); drawList(); route(); status(); loadExtra();
 }
 addEventListener("hashchange", () => location.hash.startsWith("#edit-") ? start() : route());
 let rw; new ResizeObserver(() => { clearTimeout(rw); rw = setTimeout(drawMap, 80); }).observe($("map"));

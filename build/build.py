@@ -4,7 +4,7 @@ S=sys.argv[1]
 def n(s):
     s=s.lower().replace('ø','o').replace('ł','l').replace('ð','d').replace('æ','ae').replace('&','and')
     return re.sub(r'[^a-z0-9]','',unicodedata.normalize('NFKD',s))
-SRC=[('Metal Hammer','lambgoat.com.hl'),('Metal Hammer readers','loudersound.com.full'),('Metal Injection','metalinjection.net.full'),('Treble','treblezine.com.full'),('Consequence','consequence.net.full'),('PopMatters','popmatters.com.full'),('Stereogum','stereogum.com.hl'),('The Quietus','thequietus.com.full'),('Bandcamp Daily','daily.bandcamp.com.full'),('New Noise','newnoisemagazine.com.full'),('Heavy Music HQ','heavymusichq.com.full'),('Metal Lair','metallair.net.full'),('Rolling Stone','rollingstone.com.full'),('Los Angeles Times','latimes.com.hl'),('Metal Collision','metal-collision.com.full'),('Heavy Debriefings','heavydebriefings.weebly.com.full'),('Rushonrock','rushonrock.com.full'),('arcticdrones','arcticdrones.net.full'),('Basement Galaxy','basementgalaxy.wordpress.com.full')]
+SRC=[('Metal Hammer','lambgoat.com.hl'),('Metal Hammer readers','loudersound.com.full'),('Metal Injection','metalinjection.net.full'),('Treble','treblezine.com.full'),('Consequence','consequence.net.full'),('PopMatters','popmatters.com.full'),('Stereogum','stereogum.com.hl'),('The Quietus','thequietus.com.full'),('Bandcamp Daily','daily.bandcamp.com.full'),('New Noise','newnoisemagazine.com.full'),('Heavy Music HQ','heavymusichq.com.full'),('Metal Lair','metallair.net.full'),('Rolling Stone','rollingstone.com.full'),('Los Angeles Times','latimes.com.hl'),('Metal Collision','metal-collision.com.full'),('Heavy Debriefings','heavydebriefings.weebly.com.full'),('Rushonrock','rushonrock.com.full'),('arcticdrones','arcticdrones.net.full'),('Basement Galaxy','basementgalaxy.wordpress.com.full'),('Angry Metal Guy','angrymetalguy.com.hl')]
 L={}
 for name,f in SRC:
     p=os.path.join(S,f)
@@ -22,12 +22,12 @@ for l in open(os.path.join(os.path.dirname(__file__),'albums.txt')):
     if len(p)<4: continue
     a,b,c,t='|'.join(p[:-3]),p[-3],p[-2],p[-1].split()
     ka,kb=n(a),n(b)[:12]
-    alt={'andjetsam':0}
     src=[s for s,ls in L.items() if any(ka in x and (kb in x.replace(ka,'',1) or (n(a)==n(b))) for x in ls)]
     src+=[s for s,names in EXTRA.items() if a in names]
     if a=='Converge':
         for s in ('New Transcendence',) if b=='Hum of Hurt' else (): src.append(s)
         src.append('No Echo')
+    if a=='Tony Iommi' and 'Angry Metal Guy' not in src: src.append('Angry Metal Guy') # listed there as Iommi
     if not src: print('UNSOURCED',a,'-',b); continue
     if not t: print('UNTAGGED',a,'-',b,src); continue
     A.append(dict(a=a,b=b,c=c,t=t,s=src))

@@ -86,6 +86,7 @@ form label{display:block;font-weight:500;margin:10px 0 4px}
 #ranking .track{grid-column:2/4;height:6px;margin-top:6px;background:var(--coal)}#ranking .track div{height:100%;background:var(--red)}
 #ranking li:first-child{background:var(--red);border:0;padding:22px 12px 22px 0}#ranking li:first-child .who{font-size:36px}#ranking li:first-child .pts,#ranking li:first-child .meta{color:var(--bone)}#ranking li:first-child .track{background:var(--deep)}#ranking li:first-child .track div{background:var(--bone)}
 #rank-note{color:var(--dim)}
+#unlisted{background:var(--coal);padding:14px 16px}#unlisted b,#unlisted span{display:block}#unlisted span{color:var(--dim)}
 footer{border-top:1px solid var(--line);padding:20px;color:var(--dim);font-size:15px}footer p{max-width:75ch;margin:0}
 dialog{background:var(--coal);color:var(--bone);border:1px solid var(--line);width:min(440px,calc(100vw - 32px));padding:24px}dialog::backdrop{background:#000b}
 .row{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
