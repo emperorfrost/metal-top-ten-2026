@@ -1,0 +1,2 @@
+// Where ballots are stored. The anon key is meant to be public: for this app it can only call the aoty_* functions.
+const CONFIG = { url: "https://zpbhvpjhaqalwtenszja.supabase.co", key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpwYmh2cGpoYXFhbHd0ZW5zemphIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDA2NTM2OTksImV4cCI6MjA1NjIyOTY5OX0.xM_b2H_pbR4xSSjwX7McI2t2vdxdGPjr3WbpXekozHI" };

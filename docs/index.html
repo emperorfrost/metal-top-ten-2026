@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Metal top ten 2026</title>
+<meta name="description" content="Pick and rank your ten best metal albums of 2026, then see the community's rankings by genre.">
+<meta property="og:title" content="Metal top ten 2026">
+<meta property="og:description" content="Pick and rank your ten best metal albums of 2026, then see where the community landed.">
+<meta name="theme-color" content="#140a0a">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Grenze+Gotisch:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Metal top ten 2026</h1>
+  <nav aria-label="Views"><a href="#pick" id="tab-pick">Pick your ten</a><a href="#rankings" id="tab-rank">Rankings</a></nav>
+  <p id="count" role="status"></p>
+</header>
+
+<main id="pick-view">
+  <section id="map" aria-label="Genre map">
+    <div class="crumbs" id="crumbs"></div>
+    <svg id="lines" aria-hidden="true"></svg>
+    <div id="nodes"></div>
+    <p id="hint"></p>
+  </section>
+
+  <section id="browse" aria-label="Albums">
+    <div class="bar">
+      <h2 id="list-title"></h2>
+      <input id="search" type="search" placeholder="Search artist, album or style" aria-label="Search artist, album or style" autocomplete="off">
+      <select id="sort" aria-label="Sort albums"><option value="lists">Most acclaimed</option><option value="az">Artist A to Z</option></select>
+    </div>
+    <ul id="albums"></ul>
+    <button id="more" class="quiet"></button>
+    <p class="writein">Is your album missing? <button id="open-write" class="link">Write it in</button></p>
+  </section>
+
+  <aside id="ballot" aria-label="Your ballot">
+    <button id="sheet-toggle" aria-expanded="false" aria-controls="ballot-body"></button>
+    <div id="ballot-body">
+      <h2>Your ten</h2>
+      <ol id="slots"></ol>
+      <form id="submit-form">
+        <label for="name">Your name in the community</label>
+        <input id="name" maxlength="40" autocomplete="nickname" required>
+        <button id="submit" class="primary"></button>
+        <p id="form-msg" role="alert"></p>
+      </form>
+      <div id="edit-box" hidden><p>To change your ballot from another device, keep your private link. Anyone who has it can edit your ballot.</p><button id="copy-edit" class="quiet">Copy private edit link</button></div>
+    </div>
+  </aside>
+</main>
+
+<main id="rank-view" hidden>
+  <section id="locked" hidden><h2>Vote first, then look</h2><p>The community rankings open as soon as you submit your ballot.</p><a class="primary" href="#pick">Pick your ten</a></section>
+  <section id="results" hidden>
+    <div class="bar"><h2 id="rank-title"></h2><select id="rank-sub" aria-label="Subgenre"></select><button id="copy-list" class="quiet">Copy this list</button></div>
+    <div id="rank-genres" class="scroll" role="group" aria-label="Genre"></div>
+    <ol id="ranking"></ol>
+    <button id="rank-more" class="quiet"></button>
+    <p id="rank-note"></p>
+  </section>
+</main>
+
+<footer><p id="about"></p></footer>
+
+<dialog id="write">
+  <form id="write-form" method="dialog">
+    <h2>Write in an album</h2>
+    <label for="w-artist">Artist</label><input id="w-artist" maxlength="120" required>
+    <label for="w-album">Album</label><input id="w-album" maxlength="160" required>
+    <label for="w-genre">Style</label><select id="w-genre" required></select>
+    <p id="w-msg" role="alert"></p>
+    <div class="row"><button type="button" id="w-cancel" class="quiet">Cancel</button><button class="primary">Add to your ten</button></div>
+  </form>
+</dialog>
+<div id="toast" role="status"><span></span><button class="link">Undo</button></div>
+
+<script src="albums.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
