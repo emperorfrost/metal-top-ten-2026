@@ -59,6 +59,14 @@
   <section id="results" hidden>
     <div class="bar"><h2 id="rank-title"></h2><select id="rank-sub" aria-label="Subgenre"></select><button id="copy-list" class="quiet">Copy this list</button></div>
     <div id="rank-genres" class="scroll" role="group" aria-label="Genre"></div>
+    <div id="mine-head">
+      <div><h3>Where your picks landed</h3><p id="mine-sum"></p></div>
+      <div class="seg" role="group" aria-label="Ranking view"><button data-around="" aria-pressed="true">Full ranking</button><button data-around="1" aria-pressed="false">Around my picks</button></div>
+    </div>
+    <div id="strip" role="group" aria-label="Your picks in the ranking">
+      <div id="now"><button id="prev" aria-label="Previous pick, higher in the ranking"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3l-5 5 5 5"/></svg></button><div id="now-body" aria-live="polite"></div><button id="next" aria-label="Next pick, lower in the ranking"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></button></div>
+      <div id="track"><div id="pins"></div><svg id="sky" aria-hidden="true"></svg><div id="window"></div><div id="ticks" aria-hidden="true"></div><div id="tip" aria-hidden="true"></div></div>
+    </div>
     <ol id="ranking"></ol>
     <button id="rank-more" class="quiet"></button>
     <p id="unlisted" hidden></p>

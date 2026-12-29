@@ -308,23 +308,140 @@ const WHY = { checking: "being looked up", error: "waiting to be looked up again
 const rankName = () => rf.sub ? SUB[rf.sub] : rf.fam ? family(rf.fam).name : "Community";
 function places(rows) { let at = 0; return rows.map((x, i) => { const p = rows[i - 1]; if (!p || p.points !== x.points || p.votes !== x.votes || p.firsts !== x.firsts) at = i + 1; return at; }); }
 function drawResults() {
-  const rows = rankRows(), pl = places(rows), max = rows[0]?.points || 1;
+  const rows = ranked = rankRows(); pl = places(rows);
   $("rank-title").textContent = `${rankName()} top ${Math.min(10, rows.length) || 10}`;
   $("rank-genres").innerHTML = `<button data-f="" aria-pressed="${!rf.fam}">All metal</button>` + FAMILIES.map(f => `<button data-f="${f.id}" aria-pressed="${rf.fam === f.id}">${esc(f.name)}</button>`).join("");
   $("rank-sub").hidden = !rf.fam;
   if (rf.fam) { $("rank-sub").innerHTML = `<option value="">All subgenres</option>` + Object.entries(family(rf.fam).subs).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join(""); $("rank-sub").value = rf.sub || ""; }
-  $("ranking").innerHTML = rows.slice(0, rankAll ? 500 : 10).map((x, i) => `<li><i>${pl[i]}</i><div><span class="who">${esc(x.a)}</span><span class="alb">${esc(x.b)}</span><div class="meta"><span>${plural(x.votes, "ballot")}</span>${x.firsts ? `<span>${plural(x.firsts, "first place")}</span>` : ""}</div></div><div class="pts"><b>${x.points}</b>points</div><div class="track"><div style="width:${x.points / max * 100}%"></div></div></li>`).join("") || "<li><i></i><span>No one has voted for an album in this style yet.</span></li>";
-  $("rank-more").hidden = rows.length <= 10; $("rank-more").textContent = rankAll ? "Show the top 10 only" : `Show all ${rows.length} albums`;
+  drawRanking(); drawStrip();
   $("copy-list").hidden = !rows.length;
-  $("rank-note").textContent = `From ${plural(results.ballots, "ballot")}. A first place earns 10 points, a tenth place 1. Ties go to the album on more ballots, then to the one with more first places. Genre lists include every album tagged with that style, so crossover albums can appear in several.`;
+  $("rank-note").textContent = `From ${plural(results.ballots, "ballot")}. A first place earns 10 points, a tenth place 1. Ties go to the album on more ballots, then to the one with more first places. Genre lists include every album tagged with that style, so crossover albums can appear in several.${results.rows.some(x => x.mine) ? " In the strip, bar heights are compressed so low-scoring albums stay visible; the bars in the list are to scale." : ""}`;
   const un = results.unlisted || [];
   $("unlisted").hidden = !un.length;
   $("unlisted").innerHTML = un.length ? `<b>Your write-ins that don't count${un.some(x => x.s === "checking" || x.s === "error") ? " yet" : ""}</b>` + un.map(x => `<span>${esc(x.a)}, ${esc(x.b)}: ${WHY[x.s] || WHY.checking}</span>`).join("") : "";
 }
+function drawRanking() {
+  const rows = ranked, max = rows[0]?.points || 1;
+  const row = (x, i) => `<li data-i="${i}" class="${i ? "" : "top"}${x.mine ? " mine" : ""}"><i>${pl[i]}</i><div><span class="who">${esc(x.a)}</span><span class="alb">${esc(x.b)}</span><div class="meta">${x.mine ? `<span class="yours">Your no. ${x.mine}</span>` : ""}<span>${plural(x.votes, "ballot")}</span>${x.firsts ? `<span>${plural(x.firsts, "first place")}</span>` : ""}</div></div><div class="pts"><b>${x.points}</b>points</div><div class="track"><div style="width:${x.points / max * 100}%"></div></div></li>`;
+  const near = around && rows.some(x => x.mine);
+  let html = "", last = -1;
+  rows.forEach((x, i) => {
+    if (near ? !(x.mine || rows[i - 1]?.mine || rows[i + 1]?.mine) : !rankAll && i >= 10) return;
+    if (i > last + 1) html += gap(last + 1, i);
+    html += row(x, i); last = i;
+  });
+  if (near && last < rows.length - 1) html += gap(last + 1, rows.length);
+  $("ranking").innerHTML = html || `<li class="top"><i></i><span>No one has voted for an album in this style yet.</span></li>`;
+  $("rank-more").hidden = near || rows.length <= 10; $("rank-more").textContent = rankAll ? "Show the top 10 only" : `Show all ${rows.length} albums`;
+  for (const b of document.querySelectorAll("[data-around]")) b.setAttribute("aria-pressed", !!b.dataset.around === around);
+  drawWindow();
+}
+const gap = (from, to) => `<li class="gap"><button data-gap="${from}">${plural(to - from, "more album")}</button></li>`;
+
+/* ---------- your picks in the ranking ---------- */
+/* One bar per ranked album, left to right (heights use a square-root scale so the long tail stays visible); your picks stand out and carry a pin with your own number. */
+let ranked = [], pl = [], around = false, at = null, stripFor = null;
+const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+const placeOf = i => (pl[i] === pl[i - 1] || pl[i] === pl[i + 1] ? "Tied " : "") + nth(pl[i]);
+const myRows = () => ranked.flatMap((x, i) => x.mine ? [i] : []);
+const calm = matchMedia("(prefers-reduced-motion:reduce)");
+/* Keep pins at least g apart while moving each as little as possible. */
+function spread(xs, g, W) {
+  const blocks = [];
+  xs.forEach((x, i) => {
+    let b = { sum: x - i * g, n: 1 };
+    while (blocks.length && blocks.at(-1).sum / blocks.at(-1).n >= b.sum / b.n) { const p = blocks.pop(); b = { sum: p.sum + b.sum, n: p.n + b.n }; }
+    blocks.push(b);
+  });
+  const most = Math.max(g / 2, W - g / 2 - (xs.length - 1) * g);
+  return blocks.flatMap(b => Array(b.n).fill(b.sum / b.n)).map((y, i) => Math.min(most, Math.max(g / 2, y)) + i * g);
+}
+const PIN = 40, SKY = 78, LEAD = 22;
+function drawStrip() {
+  const n = ranked.length, mine = myRows(), any = results.rows.some(x => x.mine);
+  $("strip").hidden = $("mine-head").hidden = !any || !n;
+  if (!any || !n) return;
+  const top = mine.filter(i => pl[i] <= 10).length;
+  $("mine-sum").textContent = !mine.length ? "None of your picks are tagged with this style." :
+    `${mine.length === 1 ? "One of your picks is" : `${mine.length} of your picks are`} in this ranking of ${n}, ${top || "none"} in the top ten.` + (mine.length > 1 ? ` They run from ${nth(pl[mine[0]])} to ${nth(pl[mine.at(-1)])}.` : "") + " The numbered pins are your own ranking.";
+  document.querySelector("[data-around='1']").disabled = !mine.length;
+  if (!ranked.some(x => keyOf(x.a, x.b) === at)) at = mine.length ? keyOf(ranked[mine[0]].a, ranked[mine[0]].b) : null;
+
+  const W = $("track").clientWidth; if (!W) return;
+  const slot = W / n, max = ranked[0].points, floor = SKY - LEAD - 2, cx = i => (i + .5) * slot;
+  const tall = i => Math.max(3, Math.sqrt(ranked[i].points / max) * floor), bar = Math.min(24, slot > 4 ? slot - 1.5 : slot);
+  const rect = (i, w) => { const x = Math.min(W - w, Math.max(0, cx(i) - w / 2)); return `M${x.toFixed(1)} ${SKY}v${-tall(i).toFixed(1)}h${w.toFixed(1)}V${SKY}Z`; };
+  const pinX = spread(mine.map(cx), Math.min(PIN, W / Math.max(1, mine.length)), W);
+  $("sky").setAttribute("viewBox", `0 0 ${W} ${SKY}`);
+  $("sky").innerHTML = `<path class="rest" d="${ranked.map((x, i) => x.mine ? "" : rect(i, bar)).join("")}"/>` +
+    mine.map((i, k) => `<g data-i="${i}" style="--k:${k}"><path class="lead" d="M${pinX[k].toFixed(1)} 0C${pinX[k].toFixed(1)} ${LEAD * .7} ${cx(i).toFixed(1)} ${LEAD * .3} ${cx(i).toFixed(1)} ${LEAD}V${(SKY - tall(i)).toFixed(1)}"/><path class="bar" d="${rect(i, Math.max(4, bar))}"/></g>`).join("");
+  $("pins").innerHTML = mine.map((i, k) => `<button data-i="${i}" style="left:${pinX[k].toFixed(1)}px;width:${Math.min(PIN, W / mine.length).toFixed(1)}px;--k:${k}" aria-label="Your no. ${ranked[i].mine}, ${esc(ranked[i].a)}, ${esc(ranked[i].b)}: ${placeOf(i)}"><b>${ranked[i].mine}</b></button>`).join("");
+  const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500].find(s => n / s <= W / 90) || 1000, ticks = [0];
+  for (let t = step; t <= n; t += step) if (t > 1 && cx(t - 1) - cx(0) > 34) ticks.push(t - 1);
+  if (ticks.at(-1) !== n - 1) { if (cx(n - 1) - cx(ticks.at(-1)) < 40 && ticks.length > 1) ticks.pop(); ticks.push(n - 1); }
+  $("ticks").innerHTML = n > 1 ? ticks.map(i => `<span style="left:${Math.min(W - 12, Math.max(6, cx(i)))}px">${i + 1}</span>`).join("") : "";
+  /* The entrance plays once per list, not every time the numbers refresh. */
+  const id = `${rf.fam}/${rf.sub}`;
+  if (stripFor !== id) { stripFor = id; $("track").classList.remove("enter"); $("track").getBoundingClientRect(); $("track").classList.add("enter"); }
+  drawNow(); drawWindow();
+}
+const atIndex = () => ranked.findIndex(x => keyOf(x.a, x.b) === at);
+function drawNow() {
+  const i = atIndex(), x = ranked[i], mine = myRows();
+  for (const e of $("track").querySelectorAll("[data-i]")) e.classList.toggle("on", +e.dataset.i === i);
+  for (const b of $("pins").children) b.toggleAttribute("aria-current", +b.dataset.i === i);
+  $("now-body").innerHTML = x ? `<span class="sig">${sigil(x.a)}</span><div><small>${x.mine ? `Your no. ${x.mine}` : "Not on your ballot"}</small><b>${esc(x.a)}</b><span>${esc(x.b)}</span></div><div class="spot"><b>${placeOf(i)}</b><small>${plural(x.points, "point")}</small></div>` : `<div><span>Drag along the bars to look through this list.</span></div>`;
+  $("prev").disabled = !mine.some(m => m < i); $("next").disabled = !mine.some(m => m > i);
+}
+/* Outline the stretch of the ranking that is on screen. */
+function drawWindow() {
+  const box = $("window"), W = $("track").clientWidth, rows = $("ranking").children;
+  if ($("strip").hidden || !W || around) { box.hidden = true; return; }
+  const edge = $("strip").getBoundingClientRect().bottom, find = ok => { let lo = 0, hi = rows.length; while (lo < hi) { const m = lo + hi >> 1; ok(rows[m].getBoundingClientRect()) ? hi = m : lo = m + 1; } return lo; };
+  const a = find(r => r.bottom > edge + 20), b = find(r => r.top > innerHeight - 20) - 1;
+  box.hidden = b < a || !ranked.length; if (box.hidden) return;
+  const slot = W / ranked.length, w = Math.max(10, (Math.min(b, ranked.length - 1) - a + 1) * slot);
+  box.style.width = w + "px"; box.style.transform = `translateX(${Math.min(W - w, a * slot)}px)`;
+}
+function jump(i) {
+  if (!ranked[i]) return;
+  at = keyOf(ranked[i].a, ranked[i].b);
+  const find = () => $("ranking").querySelector(`li[data-i="${i}"]`);
+  if (!find()) { around = false; rankAll = true; drawRanking(); }
+  drawNow();
+  const li = find();
+  li.style.scrollMarginTop = $("strip").offsetHeight + "px";
+  li.scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "center" });
+  li.classList.remove("hit"); li.getBoundingClientRect(); li.classList.add("hit");
+}
+$("pins").onclick = e => { const b = e.target.closest("button"); if (b) jump(+b.dataset.i); };
+$("prev").onclick = () => jump(myRows().filter(i => i < atIndex()).at(-1));
+$("next").onclick = () => jump(myRows().find(i => i > atIndex()));
+$("strip").onkeydown = e => { const b = { ArrowLeft: "prev", ArrowRight: "next" }[e.key]; if (b && !$(b).disabled) { e.preventDefault(); $(b).click(); $("pins").querySelector("[aria-current]")?.focus({ preventScroll: true }); } };
+function peek(e) {
+  const box = $("track").getBoundingClientRect(), pin = e.target.closest?.("#pins button"), W = box.width, tip = $("tip");
+  const i = pin ? +pin.dataset.i : Math.min(ranked.length - 1, Math.max(0, Math.floor((e.clientX - box.left) / W * ranked.length))), x = ranked[i];
+  tip.innerHTML = `<b>${placeOf(i)}</b> ${esc(x.a)}, ${esc(x.b)}`; tip.classList.add("on");
+  const half = tip.offsetWidth / 2; tip.style.left = Math.min(W - half, Math.max(half, (i + .5) * W / ranked.length)) + "px";
+  return i;
+}
+const unpeek = () => $("tip").classList.remove("on");
+$("track").onpointermove = peek; $("track").onpointerleave = unpeek;
+$("sky").onpointerdown = e => { $("sky").setPointerCapture(e.pointerId); peek(e); };
+$("sky").onpointerup = e => { const i = peek(e); if (e.pointerType !== "mouse") unpeek(); jump(i); };
+$("sky").onpointercancel = unpeek;
+for (const b of document.querySelectorAll("[data-around]")) b.onclick = () => {
+  const stuck = $("strip").getBoundingClientRect().top <= 0, i = atIndex();
+  around = !!b.dataset.around; drawRanking();
+  if (stuck && ranked[i]?.mine) jump(i);
+};
+$("ranking").onclick = e => { const b = e.target.closest("[data-gap]"); if (b) jump(+b.dataset.gap); };
+let wf; addEventListener("scroll", () => { wf ||= requestAnimationFrame(() => { wf = 0; if (!$("rank-view").hidden) drawWindow(); }); }, { passive: true });
+new ResizeObserver(() => { if (results && !$("rank-view").hidden) drawStrip(); }).observe($("strip"));
 $("rank-genres").onclick = e => { const b = e.target.closest("button"); if (!b) return; const left = $("rank-genres").scrollLeft; rf = { fam: b.dataset.f || null, sub: null }; rankAll = false; drawResults(); $("rank-genres").scrollLeft = left; };
 $("rank-sub").onchange = e => { rf.sub = e.target.value || null; rankAll = false; drawResults(); };
-$("rank-more").onclick = () => { rankAll = !rankAll; drawResults(); };
-$("copy-list").onclick = () => { const rows = rankRows().slice(0, 10), pl = places(rows); copy(`${rankName()} top ${rows.length}, metal albums of 2026\n(${plural(results.ballots, "ballot")})\n\n` + rows.map((x, i) => `${pl[i]}. ${x.a} – ${x.b} (${x.points} pts)`).join("\n"), "List copied, ready to paste"); };
+$("rank-more").onclick = () => { rankAll = !rankAll; drawRanking(); };
+$("copy-list").onclick = () => { const rows = ranked.slice(0, 10); copy(`${rankName()} top ${rows.length}, metal albums of 2026\n(${plural(results.ballots, "ballot")})\n\n` + rows.map((x, i) => `${pl[i]}. ${x.a} – ${x.b} (${x.points} pts)`).join("\n"), "List copied, ready to paste"); };
 
 /* ---------- views and start ---------- */
 const view = () => location.hash === "#rankings" ? "rankings" : "pick";

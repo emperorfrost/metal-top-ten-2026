@@ -8,4 +8,4 @@ A community ballot: members pick and rank ten metal albums from 2026, then see c
 
 ## Write-ins
 
-After a ballot is sent, the page calls the Supabase function `supabase/functions/aoty-verify`. It looks each write-in up on MusicBrainz and Deezer. A real 2026 metal release joins the catalogue for everyone, under its correct spelling; anything else stays on that member's ballot but never counts. The tables and rules are in `build/schema-2-lookups.sql`. The function reads the published `albums.js`, so catalogue changes reach the rankings after they are live.
+After a ballot is sent, the page calls the Supabase function `supabase/functions/aoty-verify`. It looks each write-in up on MusicBrainz and Deezer. A real 2026 metal release joins the catalogue for everyone, under its correct spelling; anything else stays on that member's ballot but never counts. The tables and rules are in `build/schema-2-lookups.sql`; `build/schema-3-mine.sql` adds the member's own picks to the results for the strip on the Rankings page. The function reads the published `albums.js`, so catalogue changes reach the rankings after they are live.
