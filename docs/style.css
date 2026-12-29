@@ -118,6 +118,8 @@ h3{font:800 26px/1.1 var(--g);margin:0}
 @keyframes rise{from{transform:scaleY(0)}}@keyframes drop{from{transform:translateY(-22px);opacity:0}}@keyframes show{from{opacity:0}}
 #ranking li.mine{box-shadow:inset 4px 0 var(--bone)}#ranking .yours{color:var(--black);background:var(--bone);padding:1px 8px;margin:3px 0;border-radius:3px;font-weight:600}
 #ranking li.hit{animation:hit 2.2s ease-out}@keyframes hit{0%,45%{background-color:#6b0c11}}
+#ranking.only li:not(.gap){background:var(--coal);border:0;margin-top:4px;padding:8px 12px 8px 4px}#ranking.only li.top .who{font-size:23px}#ranking.only .track{display:none}#ranking.only .top i{font-size:32px}
+#ranking.only li.top :is(.pts,.meta){color:var(--dim)}#ranking.only .gap{border:0}
 #ranking li.gap{display:block;padding:0}#ranking .gap button{width:100%;min-height:44px;color:var(--dim);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}#ranking .gap button:hover{color:var(--bone);background:var(--coal)}
 #rank-note{color:var(--dim)}
 #unlisted{background:var(--coal);padding:14px 16px}#unlisted b,#unlisted span{display:block}#unlisted span{color:var(--dim)}

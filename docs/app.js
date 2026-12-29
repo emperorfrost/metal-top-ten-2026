@@ -309,12 +309,10 @@ const rankName = () => rf.sub ? SUB[rf.sub] : rf.fam ? family(rf.fam).name : "Co
 function places(rows) { let at = 0; return rows.map((x, i) => { const p = rows[i - 1]; if (!p || p.points !== x.points || p.votes !== x.votes || p.firsts !== x.firsts) at = i + 1; return at; }); }
 function drawResults() {
   const rows = ranked = rankRows(); pl = places(rows);
-  $("rank-title").textContent = `${rankName()} top ${Math.min(10, rows.length) || 10}`;
   $("rank-genres").innerHTML = `<button data-f="" aria-pressed="${!rf.fam}">All metal</button>` + FAMILIES.map(f => `<button data-f="${f.id}" aria-pressed="${rf.fam === f.id}">${esc(f.name)}</button>`).join("");
   $("rank-sub").hidden = !rf.fam;
   if (rf.fam) { $("rank-sub").innerHTML = `<option value="">All subgenres</option>` + Object.entries(family(rf.fam).subs).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join(""); $("rank-sub").value = rf.sub || ""; }
   drawRanking(); drawStrip();
-  $("copy-list").hidden = !rows.length;
   $("rank-note").textContent = `From ${plural(results.ballots, "ballot")}. A first place earns 10 points, a tenth place 1. Ties go to the album on more ballots, then to the one with more first places. Genre lists include every album tagged with that style, so crossover albums can appear in several.${results.rows.some(x => x.mine) ? " In the strip, bar heights are compressed so low-scoring albums stay visible; the bars in the list are to scale." : ""}`;
   const un = results.unlisted || [];
   $("unlisted").hidden = !un.length;
@@ -323,20 +321,23 @@ function drawResults() {
 function drawRanking() {
   const rows = ranked, max = rows[0]?.points || 1;
   const row = (x, i) => `<li data-i="${i}" class="${i ? "" : "top"}${x.mine ? " mine" : ""}"><i>${pl[i]}</i><div><span class="who">${esc(x.a)}</span><span class="alb">${esc(x.b)}</span><div class="meta">${x.mine ? `<span class="yours">Your no. ${x.mine}</span>` : ""}<span>${plural(x.votes, "ballot")}</span>${x.firsts ? `<span>${plural(x.firsts, "first place")}</span>` : ""}</div></div><div class="pts"><b>${x.points}</b>points</div><div class="track"><div style="width:${x.points / max * 100}%"></div></div></li>`;
-  const near = around && rows.some(x => x.mine);
+  const only = around && rows.some(x => x.mine);
+  $("rank-title").textContent = only ? "Your picks, in community order" : `${rankName()} top ${Math.min(10, rows.length) || 10}`;
+  $("copy-list").hidden = only || !rows.length;
+  $("ranking").classList.toggle("only", only);
   let html = "", last = -1;
   rows.forEach((x, i) => {
-    if (near ? !(x.mine || rows[i - 1]?.mine || rows[i + 1]?.mine) : !rankAll && i >= 10) return;
+    if (only ? !x.mine : !rankAll && i >= 10) return;
     if (i > last + 1) html += gap(last + 1, i);
     html += row(x, i); last = i;
   });
-  if (near && last < rows.length - 1) html += gap(last + 1, rows.length);
+  if (only && last < rows.length - 1) html += gap(last + 1, rows.length);
   $("ranking").innerHTML = html || `<li class="top"><i></i><span>No one has voted for an album in this style yet.</span></li>`;
-  $("rank-more").hidden = near || rows.length <= 10; $("rank-more").textContent = rankAll ? "Show the top 10 only" : `Show all ${rows.length} albums`;
+  $("rank-more").hidden = only || rows.length <= 10; $("rank-more").textContent = rankAll ? "Show the top 10 only" : `Show all ${rows.length} albums`;
   for (const b of document.querySelectorAll("[data-around]")) b.setAttribute("aria-pressed", !!b.dataset.around === around);
   drawWindow();
 }
-const gap = (from, to) => `<li class="gap"><button data-gap="${from}">${plural(to - from, "more album")}</button></li>`;
+const gap = (from, to) => `<li class="gap"><button data-gap="${from}">${plural(to - from, "album")} ${!from ? "above" : to < ranked.length ? "in between" : "below"}</button></li>`;
 
 /* ---------- your picks in the ranking ---------- */
 /* One bar per ranked album, left to right (heights use a square-root scale so the long tail stays visible); your picks stand out and carry a pin with your own number. */
@@ -431,9 +432,9 @@ $("sky").onpointerdown = e => { $("sky").setPointerCapture(e.pointerId); peek(e)
 $("sky").onpointerup = e => { const i = peek(e); if (e.pointerType !== "mouse") unpeek(); jump(i); };
 $("sky").onpointercancel = unpeek;
 for (const b of document.querySelectorAll("[data-around]")) b.onclick = () => {
-  const stuck = $("strip").getBoundingClientRect().top <= 0, i = atIndex();
   around = !!b.dataset.around; drawRanking();
-  if (stuck && ranked[i]?.mine) jump(i);
+  /* Bring the list up under the strip, or the change happens out of sight. */
+  scrollTo({ top: scrollY + $("mine-head").getBoundingClientRect().top - 8, behavior: calm.matches ? "auto" : "smooth" });
 };
 $("ranking").onclick = e => { const b = e.target.closest("[data-gap]"); if (b) jump(+b.dataset.gap); };
 let wf; addEventListener("scroll", () => { wf ||= requestAnimationFrame(() => { wf = 0; if (!$("rank-view").hidden) drawWindow(); }); }, { passive: true });
